@@ -1,0 +1,59 @@
+.venv-security/bin/bandit -r gateway storage_service -ll
+[main]	INFO	profile include tests: None
+[main]	INFO	profile exclude tests: None
+[main]	INFO	cli include tests: None
+[main]	INFO	cli exclude tests: None
+[main]	INFO	running on Python 3.14.4
+Run started:2026-12-15 09:53:43.588491+00:00
+
+Test results:
+>> Issue: [B602:subprocess_popen_with_shell_equals_true] subprocess call with shell=True identified, security issue.
+   Severity: High   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b602_subprocess_popen_with_shell_equals_true.html
+   Location: gateway/api/routes.py:33:17
+32	            raise HTTPException(403, detail="forbidden")
+33	        result = subprocess.check_output(f"getent hosts {hostname}", shell=True, text=True)
+34	        return {"addresses": [line.split()[0] for line in result.splitlines()]}
+
+--------------------------------------------------
+>> Issue: [B104:hardcoded_bind_all_interfaces] Possible binding to all interfaces.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-605 (https://cwe.mitre.org/data/definitions/605.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b104_hardcoded_bind_all_interfaces.html
+   Location: gateway/main.py:30:26
+29	def main() -> None:
+30	    uvicorn.run(app, host="0.0.0.0", port=settings.gateway_port, log_level=settings.log_level.lower())
+31	
+
+--------------------------------------------------
+>> Issue: [B104:hardcoded_bind_all_interfaces] Possible binding to all interfaces.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-605 (https://cwe.mitre.org/data/definitions/605.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b104_hardcoded_bind_all_interfaces.html
+   Location: storage_service/main.py:27:26
+26	def main() -> None:
+27	    uvicorn.run(app, host="0.0.0.0", port=settings.storage_port, log_level=settings.log_level.lower())
+28	
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 252
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 2
+		Medium: 2
+		High: 1
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 2
+		High: 3
+Files skipped (0):
+make: *** [Makefile:6: sast] Error 1
+exit=2
