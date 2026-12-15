@@ -1,0 +1,45 @@
+$ kubectl get pods,svc
+NAME                           READY   STATUS    RESTARTS   AGE
+pod/db-7cf6cdf58f-5lqz8        1/1     Running   0          7m29s
+pod/gateway-5b57fb8575-kkv5c   1/1     Running   0          47s
+pod/storage-d47b457fc-rqct4    1/1     Running   0          47s
+
+NAME                 TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+service/db           ClusterIP   10.96.42.33    <none>        5432/TCP   7m29s
+service/gateway      ClusterIP   10.96.2.194    <none>        8000/TCP   7m29s
+service/kubernetes   ClusterIP   10.96.0.1      <none>        443/TCP    9m27s
+service/storage      ClusterIP   10.96.246.61   <none>        8001/TCP   7m29s
+
+$ kubectl get deployments
+NAME      READY   UP-TO-DATE   AVAILABLE   AGE
+db        1/1     1            1           7m29s
+gateway   1/1     1            1           7m29s
+storage   1/1     1            1           7m29s
+
+$ kubectl port-forward svc/gateway 18002:8000
+Forwarding from 127.0.0.1:18002 -> 8000
+
+$ curl -i http://127.0.0.1:18002/health
+HTTP/1.1 200 OK
+date: Tue, 15 Dec 2026 10:10:21 GMT
+server: uvicorn
+content-length: 15
+content-type: application/json
+
+{"status":"ok"}
+$ curl -i -X POST http://127.0.0.1:18002/items
+HTTP/1.1 201 Created
+date: Tue, 15 Dec 2026 10:10:21 GMT
+server: uvicorn
+content-length: 28
+content-type: application/json
+
+{"id":3,"name":"lab7-final"}
+$ curl -i http://127.0.0.1:18002/items/1
+HTTP/1.1 200 OK
+date: Tue, 15 Dec 2026 10:10:22 GMT
+server: uvicorn
+content-length: 27
+content-type: application/json
+
+{"id":1,"name":"lab7-note"}

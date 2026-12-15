@@ -1,0 +1,175 @@
+diff --git a/.env.example b/.env.example
+index 8324938..d9952fc 100644
+--- a/.env.example
++++ b/.env.example
+@@ -2,6 +2,9 @@ POSTGRES_USER=labuser
+ POSTGRES_PASSWORD=change-me-for-local-use
+ POSTGRES_DB=labdb
+ GATEWAY_PORT=8000
++GATEWAY_HOST=0.0.0.0
+ STORAGE_PORT=8001
++STORAGE_HOST=0.0.0.0
+ STORAGE_TIMEOUT=2.0
+ LOG_LEVEL=INFO
++DIAGNOSTIC_TOKEN=
+diff --git a/compose.yaml b/compose.yaml
+index f751fe9..ac8d78b 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -20,6 +20,7 @@ services:
+       network: host
+     environment:
+       STORAGE_PORT: ${STORAGE_PORT:?set STORAGE_PORT in .env}
++      STORAGE_HOST: ${STORAGE_HOST:-0.0.0.0}
+       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+     depends_on:
+@@ -38,6 +39,8 @@ services:
+       network: host
+     environment:
+       GATEWAY_PORT: ${GATEWAY_PORT:?set GATEWAY_PORT in .env}
++      GATEWAY_HOST: ${GATEWAY_HOST:-0.0.0.0}
++      DIAGNOSTIC_TOKEN: ${DIAGNOSTIC_TOKEN:?set DIAGNOSTIC_TOKEN in .env}
+       STORAGE_URL: http://storage:${STORAGE_PORT}
+       STORAGE_TIMEOUT: ${STORAGE_TIMEOUT:-2.0}
+       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+diff --git a/gateway/api/routes.py b/gateway/api/routes.py
+index 42c0d42..8c91ffb 100644
+--- a/gateway/api/routes.py
++++ b/gateway/api/routes.py
+@@ -1,8 +1,8 @@
+ import logging
+ import secrets
+-import subprocess
++import socket
+ 
+-from fastapi import APIRouter, Header, HTTPException
++from fastapi import APIRouter, Header, HTTPException, Query
+ from pydantic import BaseModel, Field
+ 
+ from gateway.domain.service import GatewayService, StorageUnavailable
+@@ -27,11 +27,17 @@ def build_router(service: GatewayService, diagnostic_token: str) -> APIRouter:
+         return {"status": "ok"}
+ 
+     @router.get("/resolve")
+-    def resolve(hostname: str, x_diagnostic_token: str = Header(default="")) -> dict[str, list[str]]:
++    def resolve(
++        hostname: str = Query(min_length=1, max_length=253, pattern=r"^[A-Za-z0-9.-]+$"),
++        x_diagnostic_token: str = Header(default=""),
++    ) -> dict[str, list[str]]:
+         if not secrets.compare_digest(x_diagnostic_token, diagnostic_token):
+             raise HTTPException(403, detail="forbidden")
+-        result = subprocess.check_output(f"getent hosts {hostname}", shell=True, text=True)
+-        return {"addresses": [line.split()[0] for line in result.splitlines()]}
++        try:
++            addresses = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
++        except socket.gaierror as exc:
++            raise HTTPException(422, detail="host not found") from exc
++        return {"addresses": sorted({str(address[4][0]) for address in addresses})}
+ 
+     @router.post("/items", response_model=ItemOut, status_code=201)
+     def create_item(item: ItemIn) -> ItemOut:
+diff --git a/gateway/config.py b/gateway/config.py
+index 1cc54e0..7f974e6 100644
+--- a/gateway/config.py
++++ b/gateway/config.py
+@@ -1,3 +1,4 @@
++from pydantic import Field
+ from pydantic_settings import BaseSettings, SettingsConfigDict
+ 
+ 
+@@ -5,7 +6,8 @@ class Settings(BaseSettings):
+     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+ 
+     gateway_port: int
++    gateway_host: str
+     storage_url: str
+     storage_timeout: float = 2.0
+     log_level: str = "INFO"
+-    diagnostic_token: str = "<redacted-demo-token>"
++    diagnostic_token: str = Field(min_length=16)
+diff --git a/gateway/main.py b/gateway/main.py
+index b85307d..932f585 100644
+--- a/gateway/main.py
++++ b/gateway/main.py
+@@ -27,7 +27,7 @@ def validation_error(_: object, __: RequestValidationError) -> JSONResponse:
+ 
+ 
+ def main() -> None:
+-    uvicorn.run(app, host="0.0.0.0", port=settings.gateway_port, log_level=settings.log_level.lower())
++    uvicorn.run(app, host=settings.gateway_host, port=settings.gateway_port, log_level=settings.log_level.lower())
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/gateway/requirements.txt b/gateway/requirements.txt
+index e6d7209..edc3938 100644
+--- a/gateway/requirements.txt
++++ b/gateway/requirements.txt
+@@ -1,5 +1,6 @@
+-fastapi==0.115.12
++fastapi==0.168.1
++starlette==1.10.0
+ uvicorn==0.34.2
+ httpx==0.28.1
+ pydantic-settings==2.8.1
+-requests==2.19.1
++requests==2.34.2
+diff --git a/requirements-dev.txt b/requirements-dev.txt
+index 88a4abb..74bfd74 100644
+--- a/requirements-dev.txt
++++ b/requirements-dev.txt
+@@ -1,3 +1,3 @@
+ ruff==0.11.5
+ mypy==1.15.0
+-pytest==8.3.5
++pytest==9.2.0
+diff --git a/storage_service/api/routes.py b/storage_service/api/routes.py
+index 84bba35..e2aa01e 100644
+--- a/storage_service/api/routes.py
++++ b/storage_service/api/routes.py
+@@ -18,6 +18,10 @@ class ItemOut(BaseModel):
+ def build_router(service: ItemService, database_healthy: Callable[[], bool]) -> APIRouter:
+     router = APIRouter()
+ 
++    @router.get("/live")
++    def live() -> dict[str, str]:
++        return {"status": "ok"}
++
+     @router.get("/health")
+     def health() -> dict[str, str]:
+         if not database_healthy():
+diff --git a/storage_service/config.py b/storage_service/config.py
+index b8f3c70..76dc76c 100644
+--- a/storage_service/config.py
++++ b/storage_service/config.py
+@@ -5,5 +5,6 @@ class Settings(BaseSettings):
+     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+ 
+     storage_port: int
++    storage_host: str
+     database_url: str
+     log_level: str = "INFO"
+diff --git a/storage_service/main.py b/storage_service/main.py
+index cffc6b4..14e345c 100644
+--- a/storage_service/main.py
++++ b/storage_service/main.py
+@@ -24,7 +24,7 @@ def validation_error(_: object, __: RequestValidationError) -> JSONResponse:
+ 
+ 
+ def main() -> None:
+-    uvicorn.run(app, host="0.0.0.0", port=settings.storage_port, log_level=settings.log_level.lower())
++    uvicorn.run(app, host=settings.storage_host, port=settings.storage_port, log_level=settings.log_level.lower())
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/storage_service/requirements.txt b/storage_service/requirements.txt
+index 342e46f..c0e8433 100644
+--- a/storage_service/requirements.txt
++++ b/storage_service/requirements.txt
+@@ -1,4 +1,5 @@
+-fastapi==0.115.12
++fastapi==0.168.1
++starlette==1.10.0
+ uvicorn==0.34.2
+ psycopg==3.3.9
+ pydantic-settings==2.8.1

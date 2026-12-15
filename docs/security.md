@@ -16,7 +16,7 @@
 
 - Красные ворота: [Bandit](evidence/before/bandit.txt), [pip-audit по прямым зависимостям](evidence/before/pip-audit.txt), [detect-secrets](evidence/before/detect-secrets.txt). Каждый лог содержит ненулевой код выхода `make`. [Дополнительный полный аудит](evidence/before/pip-audit-transitive.txt) был выполнен на промежуточном наборе зависимостей после обновления `requests`, но до обновления FastAPI/Starlette/pytest; он выявил старые транзитивные пакеты.
 - Зелёные ворота: [Bandit](evidence/after/bandit.txt), [pip-audit](evidence/after/pip-audit.txt), [detect-secrets](evidence/after/detect-secrets.txt). Каждый лог содержит `exit=0`.
-- Разница кода: [diff](evidence/after/fix.diff).
+- Разница кода: [diff](evidence/after/fix.diff). Учебный токен в diff заменён маркером `<redacted-demo-token>`.
 - Проверка Kubernetes: [вывод `kubectl` и `curl`](evidence/after/kubernetes.txt).
 
 CI запускает три независимые цели Makefile. `secrets_gate.py` проверяет исходники, скрипты и манифесты (кроме локально сгенерированного `k8s/secret.yaml`) и преобразует JSON-результат detect-secrets в ненулевой код при любой находке: сама команда `detect-secrets scan` обычно завершается успешно даже при обнаружении значения. SCA разрешает транзитивные зависимости из `requirements.txt` и проверяет всё дерево.
