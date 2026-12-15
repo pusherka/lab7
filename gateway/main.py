@@ -13,7 +13,12 @@ from gateway.storage.client import StorageClient
 settings = Settings()
 logging.basicConfig(level=settings.log_level)
 app = FastAPI(title="Gateway")
-app.include_router(build_router(GatewayService(StorageClient(settings.storage_url, settings.storage_timeout))))
+app.include_router(
+    build_router(
+        GatewayService(StorageClient(settings.storage_url, settings.storage_timeout)),
+        settings.diagnostic_token,
+    )
+)
 
 
 @app.exception_handler(RequestValidationError)

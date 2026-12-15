@@ -1,0 +1,3 @@
+-r gateway/requirements.txt
+-r storage_service/requirements.txt
+-r requirements-dev.txt

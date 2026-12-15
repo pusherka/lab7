@@ -18,7 +18,15 @@ jobs:
       - name: Create clean venv and install dependencies
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -r gateway/requirements.txt -r storage_service/requirements.txt -r requirements-dev.txt
+          .venv/bin/python -m pip install -r requirements.txt
+          python -m venv .venv-security
+          .venv-security/bin/python -m pip install -r requirements-security.txt
+      - name: SAST (Bandit)
+        run: make sast
+      - name: SCA (pip-audit)
+        run: make sca
+      - name: Secrets (detect-secrets)
+        run: make secrets
       - name: Ruff
         run: .venv/bin/ruff check .
       - name: Mypy
