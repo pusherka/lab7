@@ -7,7 +7,19 @@ import sys
 
 def main() -> int:
     result = subprocess.run(
-        [sys.executable, "-m", "detect_secrets", "scan", "--all-files", "gateway", "storage_service"],
+        [
+            sys.executable,
+            "-m",
+            "detect_secrets",
+            "scan",
+            "--all-files",
+            "gateway",
+            "storage_service",
+            "scripts",
+            "k8s",
+            "--exclude-files",
+            r"k8s/secret\.yaml$",
+        ],
         capture_output=True,
         text=True,
         check=False,

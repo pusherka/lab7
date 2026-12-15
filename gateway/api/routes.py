@@ -1,8 +1,8 @@
 import logging
 import secrets
-import subprocess
+import socket
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from gateway.domain.service import GatewayService, StorageUnavailable
@@ -27,11 +27,17 @@ def build_router(service: GatewayService, diagnostic_token: str) -> APIRouter:
         return {"status": "ok"}
 
     @router.get("/resolve")
-    def resolve(hostname: str, x_diagnostic_token: str = Header(default="")) -> dict[str, list[str]]:
+    def resolve(
+        hostname: str = Query(min_length=1, max_length=253, pattern=r"^[A-Za-z0-9.-]+$"),
+        x_diagnostic_token: str = Header(default=""),
+    ) -> dict[str, list[str]]:
         if not secrets.compare_digest(x_diagnostic_token, diagnostic_token):
             raise HTTPException(403, detail="forbidden")
-        result = subprocess.check_output(f"getent hosts {hostname}", shell=True, text=True)
-        return {"addresses": [line.split()[0] for line in result.splitlines()]}
+        try:
+            addresses = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
+        except socket.gaierror as exc:
+            raise HTTPException(422, detail="host not found") from exc
+        return {"addresses": sorted({str(address[4][0]) for address in addresses})}
 
     @router.post("/items", response_model=ItemOut, status_code=201)
     def create_item(item: ItemIn) -> ItemOut:

@@ -1,8 +1,12 @@
 .env
 .venv/
 .venv-security/
+.venv-clean/
+.tools/
 __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 *.pyc
+k8s/secret.yaml
+tmp/

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab7-config
+data:
+  POSTGRES_USER: labuser
+  POSTGRES_DB: labdb
+  GATEWAY_PORT: "8000"
+  GATEWAY_HOST: "0.0.0.0"
+  STORAGE_PORT: "8001"
+  STORAGE_HOST: "0.0.0.0"
+  STORAGE_URL: http://storage:8001
+  STORAGE_TIMEOUT: "2.0"
+  LOG_LEVEL: INFO

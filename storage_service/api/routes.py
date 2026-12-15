@@ -18,6 +18,10 @@ class ItemOut(BaseModel):
 def build_router(service: ItemService, database_healthy: Callable[[], bool]) -> APIRouter:
     router = APIRouter()
 
+    @router.get("/live")
+    def live() -> dict[str, str]:
+        return {"status": "ok"}
+
     @router.get("/health")
     def health() -> dict[str, str]:
         if not database_healthy():

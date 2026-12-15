@@ -24,7 +24,7 @@ def validation_error(_: object, __: RequestValidationError) -> JSONResponse:
 
 
 def main() -> None:
-    uvicorn.run(app, host="0.0.0.0", port=settings.storage_port, log_level=settings.log_level.lower())
+    uvicorn.run(app, host=settings.storage_host, port=settings.storage_port, log_level=settings.log_level.lower())
 
 
 if __name__ == "__main__":

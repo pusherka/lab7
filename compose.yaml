@@ -20,6 +20,7 @@ services:
       network: host
     environment:
       STORAGE_PORT: ${STORAGE_PORT:?set STORAGE_PORT in .env}
+      STORAGE_HOST: ${STORAGE_HOST:-0.0.0.0}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
@@ -38,6 +39,8 @@ services:
       network: host
     environment:
       GATEWAY_PORT: ${GATEWAY_PORT:?set GATEWAY_PORT in .env}
+      GATEWAY_HOST: ${GATEWAY_HOST:-0.0.0.0}
+      DIAGNOSTIC_TOKEN: ${DIAGNOSTIC_TOKEN:?set DIAGNOSTIC_TOKEN in .env}
       STORAGE_URL: http://storage:${STORAGE_PORT}
       STORAGE_TIMEOUT: ${STORAGE_TIMEOUT:-2.0}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
